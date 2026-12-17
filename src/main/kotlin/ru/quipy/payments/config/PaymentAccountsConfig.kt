@@ -43,6 +43,9 @@ class PaymentAccountsConfig {
         @Value("\${payment.retry.max-attempts:1}") maxAttempts: Int,
         @Value("\${payment.retry.delay-millis:50}") retryDelayMillis: Long,
         @Value("\${payment.retry.server-timeout-enabled:false}") retryServerTimeout: Boolean,
+        @Value("\${payment.provider.window-rate-limiter-enabled:false}") windowRateLimiterEnabled: Boolean,
+        @Value("\${payment.http.max-idle-connections:5}") maxIdleConnections: Int,
+        @Value("\${payment.http.read-timeout-millis:10000}") readTimeoutMillis: Long,
     ): List<PaymentExternalSystemAdapter> {
         val request = HttpRequest.newBuilder()
             .uri(URI("http://${paymentProviderHostPort}/external/accounts?serviceName=$serviceName&token=$token"))
@@ -69,6 +72,9 @@ class PaymentAccountsConfig {
                     retryDelayMillis,
                     retryServerTimeout = retryServerTimeout && it.accountName == "acc-7",
                     registry = registry,
+                    windowRateLimiterEnabled = windowRateLimiterEnabled,
+                    maxIdleConnections = maxIdleConnections,
+                    readTimeoutMillis = readTimeoutMillis,
                 )
             }
     }

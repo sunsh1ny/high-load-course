@@ -7,6 +7,7 @@ import com.fasterxml.jackson.module.kotlin.registerKotlinModule
 import io.micrometer.core.instrument.MeterRegistry
 import io.micrometer.core.instrument.Timer
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.EventListener
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -32,11 +33,16 @@ class PaymentExternalSystemAdapterImpl(
     private val retryDelayMillis: Long = 50,
     private val retryServerTimeout: Boolean = false,
     registry: MeterRegistry? = null,
+    windowRateLimiterEnabled: Boolean = false,
+    maxIdleConnections: Int = 5,
+    readTimeoutMillis: Long = 10_000,
 ) : PaymentExternalSystemAdapter {
 
     init {
         require(maxAttempts > 0) { "maxAttempts must be positive" }
         require(retryDelayMillis >= 0) { "retryDelayMillis must not be negative" }
+        require(maxIdleConnections >= 0) { "maxIdleConnections must not be negative" }
+        require(readTimeoutMillis >= 0) { "readTimeoutMillis must not be negative" }
     }
 
     companion object {
@@ -71,6 +77,8 @@ class PaymentExternalSystemAdapterImpl(
             .register(it)
     }
     private val client = OkHttpClient.Builder().retryOnConnectionFailure(false).apply {
+        connectionPool(ConnectionPool(maxIdleConnections, 5, TimeUnit.MINUTES))
+        readTimeout(readTimeoutMillis, TimeUnit.MILLISECONDS)
         if (retryServerTimeout) {
             followRedirects(false)
             eventListener(object : EventListener() {
@@ -86,6 +94,7 @@ class PaymentExternalSystemAdapterImpl(
         properties.rateLimitPerSec,
         properties.parallelRequests,
         if (retryServerTimeout) CASE7_RATE_PERIOD_NANOS else PAYMENT_RATE_PERIOD_NANOS,
+        windowRateLimiterEnabled,
     )
 
     override fun performPaymentAsync(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long) {
