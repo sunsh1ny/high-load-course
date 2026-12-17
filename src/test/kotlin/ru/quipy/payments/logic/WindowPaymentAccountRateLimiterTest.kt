@@ -25,7 +25,7 @@ class WindowPaymentAccountRateLimiterTest {
         val limiter = WindowPaymentAccountRateLimiter(8, period)
         val ready = CountDownLatch(32)
         val start = CountDownLatch(1)
-        Executors.newVirtualThreadPerTaskExecutor().use { executor ->
+        Executors.newFixedThreadPool(32).use { executor ->
             val calls = (1..32).map {
                 executor.submit<Long> {
                     ready.countDown()

@@ -10,15 +10,12 @@ import org.springframework.stereotype.Component
 import ru.quipy.common.utils.NamedThreadFactory
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.Semaphore
 import java.util.concurrent.Phaser
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
-import java.util.concurrent.atomic.AtomicInteger
 
 @Component
 @DependsOn("paymentResponseExecutor")
@@ -26,7 +23,6 @@ class PaymentBuffer(
     @Value("\${payment.buffer.workers:16}") workers: Int,
     @Value("\${payment.buffer.capacity:256}") capacity: Int,
     registry: MeterRegistry,
-    @Value("\${payment.buffer.virtual-threads-enabled:false}") virtualThreadsEnabled: Boolean = false,
     @Value("\${payment.buffer.max-pending:60000}") maxPending: Int = 60_000,
 ) {
     init {
@@ -34,17 +30,13 @@ class PaymentBuffer(
     }
 
     private val logger = LoggerFactory.getLogger(javaClass)
-    private val platformExecutor = if (virtualThreadsEnabled) null else ThreadPoolExecutor(
+    private val executor = ThreadPoolExecutor(
         workers, workers, 0L, TimeUnit.MILLISECONDS,
         ArrayBlockingQueue(capacity), NamedThreadFactory("payment-submission-executor"),
         ThreadPoolExecutor.AbortPolicy(),
     )
-    private val pendingSlots = if (virtualThreadsEnabled) Semaphore(maxPending) else null
-    private val virtualActive = AtomicInteger()
+    private val pendingSlots = Semaphore(maxPending)
     private val pendingCompletions = Phaser(1)
-    private val executor: ExecutorService = platformExecutor ?: Executors.newThreadPerTaskExecutor(
-        Thread.ofVirtual().name("payment-", 0).factory(),
-    )
     private val rejected = registry.counter("payment.buffer.rejected", "reason", "full")
     private val expired = registry.counter("payment.buffer.tasks", "outcome", "expired")
     private val failed = registry.counter("payment.buffer.tasks", "outcome", "failed")
@@ -52,17 +44,15 @@ class PaymentBuffer(
 
     init {
         Gauge.builder("payment.buffer.queued", executor) {
-            platformExecutor?.queue?.size?.toDouble() ?: 0.0
+            it.queue.size.toDouble()
         }.register(registry)
         Gauge.builder("payment.buffer.active", executor) {
-            platformExecutor?.activeCount?.toDouble() ?: virtualActive.get().toDouble()
+            it.activeCount.toDouble()
         }.register(registry)
         Gauge.builder("payment.buffer.pending", executor) {
-            pendingSlots?.let { maxPending - it.availablePermits() }?.toDouble()
-                ?: (platformExecutor!!.queue.size + platformExecutor.activeCount).toDouble()
+            (maxPending - pendingSlots.availablePermits()).toDouble()
         }.register(registry)
-        val bufferCapacity = if (virtualThreadsEnabled) maxPending else capacity
-        Gauge.builder("payment.buffer.capacity", bufferCapacity) { it.toDouble() }.strongReference(true).register(registry)
+        Gauge.builder("payment.buffer.capacity", capacity) { it.toDouble() }.strongReference(true).register(registry)
     }
 
     fun submit(deadline: Long, onDiscard: () -> Unit = {}, task: () -> Unit) {
@@ -75,14 +65,13 @@ class PaymentBuffer(
     fun submitAsync(deadline: Long, onDiscard: () -> Unit = {}, task: () -> CompletableFuture<Unit>) {
         if (deadline <= System.currentTimeMillis()) throw PaymentDeadlineExceeded()
         if (executor.isShutdown) throw PaymentBufferUnavailable()
-        if (pendingSlots != null && !pendingSlots.tryAcquire()) {
+        if (!pendingSlots.tryAcquire()) {
             rejected.increment()
             throw PaymentBufferFull()
         }
         pendingCompletions.register()
         try {
             executor.execute {
-                if (pendingSlots != null) virtualActive.incrementAndGet()
                 val execute = deadline > System.currentTimeMillis()
                 val completion = try {
                     if (!execute) {
@@ -104,16 +93,13 @@ class PaymentBuffer(
                             completed.increment()
                         }
                     } finally {
-                        if (pendingSlots != null) {
-                            virtualActive.decrementAndGet()
-                            pendingSlots.release()
-                        }
+                        pendingSlots.release()
                         pendingCompletions.arriveAndDeregister()
                     }
                 }
             }
         } catch (e: RejectedExecutionException) {
-            pendingSlots?.release()
+            pendingSlots.release()
             pendingCompletions.arriveAndDeregister()
             if (executor.isShutdown) throw PaymentBufferUnavailable()
             rejected.increment()

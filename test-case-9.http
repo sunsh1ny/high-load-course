@@ -20,7 +20,7 @@ Content-Type: application/json
 {
   "serviceName": "{{serviceName}}",
   "token": "{{token}}",
-  "branch": "lab-9",
+  "branch": "lab-9-v2",
   "accounts": "acc-12",
   "ratePerSecond": 1000,
   "testCount": 200000,
