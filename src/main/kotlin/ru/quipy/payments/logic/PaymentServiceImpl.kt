@@ -2,6 +2,7 @@ package ru.quipy.payments.logic
 
 import org.springframework.stereotype.Service
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 
 @Service
@@ -15,8 +16,8 @@ class PaymentSystemImpl(
         require(enabledAccounts.isNotEmpty()) { "No payment accounts are enabled" }
     }
 
-    override fun submitPaymentRequest(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long) {
+    override fun submitPaymentRequest(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long): CompletableFuture<Unit> {
         val index = Math.floorMod(nextAccount.getAndIncrement(), enabledAccounts.size)
-        enabledAccounts[index].performPaymentAsync(paymentId, amount, paymentStartedAt, deadline)
+        return enabledAccounts[index].performPaymentAsync(paymentId, amount, paymentStartedAt, deadline)
     }
 }

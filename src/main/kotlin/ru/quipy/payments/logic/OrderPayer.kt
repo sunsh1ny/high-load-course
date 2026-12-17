@@ -31,15 +31,17 @@ class OrderPayer {
         val createdAt = System.currentTimeMillis()
         val permit = admissionLimiter.acquire(deadline)
         try {
-            paymentBuffer.submit(deadline, onDiscard = permit::close) {
+            paymentBuffer.submitAsync(deadline, onDiscard = permit::close) {
                 try {
                     val createdEvent = paymentESService.create {
                         it.create(paymentId, orderId, amount)
                     }
                     logger.trace("Payment ${createdEvent.paymentId} for order $orderId created.")
                     paymentService.submitPaymentRequest(paymentId, amount, createdAt, deadline)
-                } finally {
+                        .whenComplete { _, _ -> permit.close() }
+                } catch (e: Exception) {
                     permit.close()
+                    throw e
                 }
             }
         } catch (e: Exception) {

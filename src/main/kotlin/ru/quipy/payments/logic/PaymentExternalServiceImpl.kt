@@ -22,6 +22,7 @@ import java.io.InterruptedIOException
 import java.net.HttpURLConnection.HTTP_CLIENT_TIMEOUT
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
 class PaymentExternalSystemAdapterImpl(
@@ -97,7 +98,7 @@ class PaymentExternalSystemAdapterImpl(
         windowRateLimiterEnabled,
     )
 
-    override fun performPaymentAsync(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long) {
+    override fun performPaymentAsync(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long): CompletableFuture<Unit> {
         var transactionId: UUID? = null
         var result = AttemptResult(false, "Payment deadline expired")
         var interrupted = false
@@ -164,6 +165,7 @@ class PaymentExternalSystemAdapterImpl(
             "[$accountName] Payment processed for txId: $transactionId, payment: $paymentId, " +
                 "succeeded: ${result.success}, message: ${result.message}"
         )
+        return CompletableFuture.completedFuture(Unit)
     }
 
     private fun recordSubmission(paymentId: UUID, transactionId: UUID, paymentStartedAt: Long, submittedAt: Long) {
