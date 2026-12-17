@@ -32,6 +32,7 @@ class PaymentBufferTest {
             buffer.close()
         }
         assertEquals(2.0, registry.get("payment.buffer.tasks").tag("outcome", "completed").counter().count())
+        assertEquals(0.0, registry.get("payment.buffer.pending").gauge().value())
         assertThrows(PaymentBufferUnavailable::class.java) { buffer.submit(Long.MAX_VALUE) {} }
     }
 
@@ -63,5 +64,6 @@ class PaymentBufferTest {
         assertEquals(1.0, registry.get("payment.buffer.tasks").tag("outcome", "expired").counter().count())
         assertEquals(1.0, registry.get("payment.buffer.tasks").tag("outcome", "failed").counter().count())
         assertEquals(1.0, registry.get("payment.buffer.tasks").tag("outcome", "completed").counter().count())
+        assertEquals(0.0, registry.get("payment.buffer.pending").gauge().value())
     }
 }

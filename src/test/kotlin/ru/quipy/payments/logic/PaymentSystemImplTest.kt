@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.util.UUID
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicInteger
 
 class PaymentSystemImplTest {
@@ -33,8 +34,9 @@ class PaymentSystemImplTest {
     private class CountingAccount(private val enabled: Boolean) : PaymentExternalSystemAdapter {
         val calls = AtomicInteger()
 
-        override fun performPaymentAsync(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long) {
+        override fun performPaymentAsync(paymentId: UUID, amount: Int, paymentStartedAt: Long, deadline: Long): CompletableFuture<Unit> {
             calls.incrementAndGet()
+            return CompletableFuture.completedFuture(Unit)
         }
 
         override fun name() = "test"
