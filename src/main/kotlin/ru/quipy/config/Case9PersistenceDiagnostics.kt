@@ -8,7 +8,6 @@ import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import ru.quipy.core.EventSourcingProperties
 
-/** Expose the settings actually bound by Tiny ES, rather than only the profile text. */
 @Component
 @Profile("case9")
 class Case9PersistenceDiagnostics(

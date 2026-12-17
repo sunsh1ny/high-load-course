@@ -34,8 +34,6 @@ class PaymentBuffer(
         ArrayBlockingQueue(capacity), NamedThreadFactory("payment-submission-executor"),
         ThreadPoolExecutor.AbortPolicy(),
     )
-    // Keep an explicit bound even though the virtual-thread executor has no task queue.
-    // Provider concurrency remains limited separately by PaymentAccountCallLimiter.
     private val pendingSlots = if (virtualThreadsEnabled) Semaphore(maxPending) else null
     private val virtualActive = AtomicInteger()
     private val executor: ExecutorService = platformExecutor ?: Executors.newThreadPerTaskExecutor(

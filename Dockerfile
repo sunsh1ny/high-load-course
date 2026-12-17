@@ -8,6 +8,8 @@ RUN mvn package
 
 FROM eclipse-temurin:21-alpine-3.22
 
+ENV SPRING_PROFILES_INCLUDE=case9
+
 COPY --from=build /app/target/*.jar /high-load-course.jar
 
 CMD ["java", "-jar", "/high-load-course.jar"]

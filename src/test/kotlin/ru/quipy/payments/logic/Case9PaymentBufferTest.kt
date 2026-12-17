@@ -23,7 +23,6 @@ class Case9PaymentBufferTest {
                     release.await(5, TimeUnit.SECONDS)
                 }
             }
-            // A pool with one ordinary worker would leave 63 payments waiting in its queue.
             assertTrue(started.await(2, TimeUnit.SECONDS))
             assertTrue(allVirtual.get())
             assertEquals(64.0, registry.get("payment.buffer.pending").gauge().value())

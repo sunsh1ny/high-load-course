@@ -40,7 +40,6 @@ class WindowPaymentAccountRateLimiterTest {
                 start.countDown()
             }
             val granted = calls.map { it.get(6, TimeUnit.SECONDS) }.sorted()
-            // 32 grants need four windows; allow a little scheduling delay in observation.
             assertTrue(granted.last() - granted.first() >= 3 * period - TimeUnit.MILLISECONDS.toNanos(20))
         }
     }

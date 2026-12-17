@@ -3,7 +3,6 @@ package ru.quipy.payments.logic
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 
-/** Limit starts in a rolling window without serializing them through a sleep per request. */
 internal class WindowPaymentAccountRateLimiter(
     ratePerSecond: Int,
     private val periodNanos: Long = PAYMENT_RATE_PERIOD_NANOS,
@@ -38,7 +37,6 @@ internal class WindowPaymentAccountRateLimiter(
                 }
                 val wait = periodNanos - (now - starts[head])
                 if (wait >= TimeUnit.MILLISECONDS.toNanos(remaining)) return false
-                // await releases the lock, so other callers can use available slots immediately.
                 windowChanged.awaitNanos(wait)
             }
         } finally {
